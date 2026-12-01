@@ -949,6 +949,10 @@
                         <input type="checkbox" id="check_run_as_random">
                         <label for="check_run_as_random">随机进程名运行(被杀后换名重启)</label>
                     </div>
+                    <div class="form-check" style="width: 180px;" title="勾选后会注册一个 SYSTEM 权限的后台服务来拉起并守护本程序：界面进程被杀后服务立刻重新拉起，界面每次都以新的随机映像名出现。服务本身不接受 sc stop，被强杀也会被系统自动重启。需要管理员权限，注册立即生效，不需要重启；正常退出会自动注销服务。">
+                        <input type="checkbox" id="check_run_as_service">
+                        <label for="check_run_as_service">以系统服务方式守护(最强防杀)</label>
+                    </div>
 
                     <div class="form-item" style="margin-top: 6px; ">
                         <a href="#" id="link_unload_netfilter" class="cfg-link cfg-link-left text-info" style="margin-left: 30px" title="本功能可以卸载极域的网络过滤驱动，来防止教师通过极域限制您电脑的上网。本功能开机后卸载一次即可。">解除网络控制</a>

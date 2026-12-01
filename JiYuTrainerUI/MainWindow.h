@@ -91,6 +91,7 @@ private:
 	bool setRunAsSystem = false;
 	bool setRunAsSvchost = false;
 	bool setRunAsRandomName = false;
+	bool setRunAsService = false;
 
 	int setCkInterval = 3100;
 
@@ -139,6 +140,7 @@ private:
 	sciter::dom::element check_run_as_system;
 	sciter::dom::element check_run_as_svchost;
 	sciter::dom::element check_run_as_random;
+	sciter::dom::element check_run_as_service;
 
 	sciter::dom::element cmds_message;
 	sciter::dom::element common_message;

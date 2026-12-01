@@ -159,6 +159,7 @@ sciter::value MainWindow::docunmentComplete()
 	check_run_as_system = root.get_element_by_id(L"check_run_as_system");
 	check_run_as_svchost = root.get_element_by_id(L"check_run_as_svchost");
 	check_run_as_random = root.get_element_by_id(L"check_run_as_random");
+	check_run_as_service = root.get_element_by_id(L"check_run_as_service");
 	link_read_jiyu_password2 = root.get_element_by_id(L"link_read_jiyu_password2");
 	link_unload_netfilter = root.get_element_by_id(L"link_unload_netfilter");
 
@@ -811,6 +812,7 @@ void MainWindow::LoadSettings()
 	setRunAsSystem = settings->GetSettingBool(L"RunAsSystem", false);
 	setRunAsSvchost = settings->GetSettingBool(L"RunAsSvchost", false);
 	setRunAsRandomName = settings->GetSettingBool(L"RunAsRandomName", false);
+	setRunAsService = settings->GetSettingBool(L"RunAsService", false);
 	
 	setCkInterval = settings->GetSettingInt(L"CKInterval", 3100);
 	if (setCkInterval < 1000 || setCkInterval > 10000) setCkInterval = 3000;
@@ -832,6 +834,7 @@ void MainWindow::LoadSettingsToUi()
 	check_run_as_system.set_value(sciter::value(setRunAsSystem));
 	check_run_as_svchost.set_value(sciter::value(setRunAsSvchost));
 	check_run_as_random.set_value(sciter::value(setRunAsRandomName));
+	check_run_as_service.set_value(sciter::value(setRunAsService));
 }
 void MainWindow::SaveSettings()
 {
@@ -848,6 +851,7 @@ void MainWindow::SaveSettings()
 	setRunAsSystem = check_run_as_system.get_value().get(false);
 	setRunAsSvchost = check_run_as_svchost.get_value().get(false);
 	setRunAsRandomName = check_run_as_random.get_value().get(false);
+	setRunAsService = check_run_as_service.get_value().get(false);
 
 	SettingHlp *settings = currentApp->GetSettings();
 	settings->SetSettingBool(L"TopMost", setTopMost);
@@ -861,6 +865,7 @@ void MainWindow::SaveSettings()
 	settings->SetSettingBool(L"RunAsSystem", setRunAsSystem);
 	settings->SetSettingBool(L"RunAsSvchost", setRunAsSvchost);
 	settings->SetSettingBool(L"RunAsRandomName", setRunAsRandomName);
+	settings->SetSettingBool(L"RunAsService", setRunAsService);
 
 	currentWorker->InitSettings();
 }
@@ -885,6 +890,7 @@ void MainWindow::ResetSettings()
 	setRunAsSystem = false;
 	setRunAsSvchost = false;
 	setRunAsRandomName = false;
+	setRunAsService = false;
 
 	LoadSettingsToUi();
 	SaveSettings();

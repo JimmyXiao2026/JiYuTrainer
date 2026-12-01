@@ -33,6 +33,10 @@ public:
 	static bool EnsureRandomWatchdog(LPCWSTR iniPath, LPCWSTR workDir, DWORD targetPid);
 	static int RunWatchdogLoop(LPCWSTR iniPath, LPCWSTR workDir, DWORD targetPid);
 	static void SignalWatchdogStop(LPCWSTR iniPath);
+	static bool InstallService(LPCWSTR exePath, LPCWSTR iniPath, LPCWSTR workDir, LPCWSTR serviceName);
+	static int RunServiceHost(LPCWSTR iniPath, LPCWSTR workDir, LPCWSTR serviceName, LPCWSTR exePath);
+	static void SignalServiceStop(LPCWSTR iniPath);
+	static bool DeleteServiceEx(LPCWSTR serviceName);
 	static bool Is64BitOS();
 	static bool CopyToClipBoard(LPCWSTR str);
 	static void OpenUrl(LPCWSTR str);

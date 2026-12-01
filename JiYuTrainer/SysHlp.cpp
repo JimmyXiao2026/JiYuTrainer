@@ -6,6 +6,7 @@
 #include <Shlwapi.h>
 #include <ShellAPI.h>
 #include <WinIoCtl.h>
+#include <WinSvc.h>
 #include <CommDlg.h>
 #include <Commctrl.h>
 #include <string>
@@ -629,6 +630,296 @@ void SysHlp::SignalWatchdogStop(LPCWSTR iniPath)
 {
 	WCHAR eventName[64];
 	JYTMakeIpcName(eventName, 64, L"Local\\JYTWDSTOP_", iniPath);
+	HANDLE hEvent = OpenEventW(EVENT_MODIFY_STATE, FALSE, eventName);
+	if (hEvent)
+	{
+		SetEvent(hEvent);
+		CloseHandle(hEvent);
+	}
+}
+
+// =====================================================================
+// SYSTEM 守护服务
+// 由 SCM 以 LocalSystem 启动，本身不带界面；负责在活动控制台会话里
+// 以 SYSTEM 令牌拉起主界面（随机映像名），界面被杀就重新拉起。
+// 服务进程被强杀时由 SCM 的失败重启策略接管，极域插不上手。
+// =====================================================================
+
+typedef DWORD(WINAPI *JYT_PFN_WTSGETSESSION)(void);
+
+static std::wstring g_jytSvcName;
+static std::wstring g_jytSvcIni;
+static SERVICE_STATUS_HANDLE g_jytSvcStatus = NULL;
+static SERVICE_STATUS g_jytSvcState;
+
+static void JYTSvcReportStatus(DWORD state, DWORD exitCode, DWORD waitHint)
+{
+	if (!g_jytSvcStatus)
+		return;
+	ZeroMemory(&g_jytSvcState, sizeof(g_jytSvcState));
+	g_jytSvcState.dwServiceType = SERVICE_WIN32_OWN_PROCESS;
+	g_jytSvcState.dwCurrentState = state;
+	// 不接受 STOP 等控制：sc stop 会直接失败，只能改注册表或重启
+	g_jytSvcState.dwControlsAccepted = 0;
+	g_jytSvcState.dwWin32ExitCode = exitCode;
+	g_jytSvcState.dwServiceSpecificExitCode = 0;
+	g_jytSvcState.dwCheckPoint = (state == SERVICE_START_PENDING) ? 1 : 0;
+	g_jytSvcState.dwWaitHint = waitHint;
+	SetServiceStatus(g_jytSvcStatus, &g_jytSvcState);
+}
+
+static DWORD WINAPI JYTSvcCtrlHandler(DWORD dwControl, DWORD dwEventType, LPVOID lpEventData, LPVOID lpContext)
+{
+	UNREFERENCED_PARAMETER(dwControl);
+	UNREFERENCED_PARAMETER(dwEventType);
+	UNREFERENCED_PARAMETER(lpEventData);
+	UNREFERENCED_PARAMETER(lpContext);
+	return ERROR_CALL_NOT_IMPLEMENTED;
+}
+
+static void JYTSvcMakeStopEventName(WCHAR* out, size_t cch, LPCWSTR iniPath)
+{
+	JYTMakeIpcName(out, cch, L"Global\\JYTSVCSTOP_", iniPath);
+}
+
+// 以 SYSTEM 令牌在活动控制台会话里启动界面进程
+static bool JYTSvcLaunchGui(LPCWSTR guiPath, LPCWSTR workDir, LPCWSTR iniPath, HANDLE* outProcess)
+{
+	static JYT_PFN_WTSGETSESSION pfnGetSession = NULL;
+	if (!pfnGetSession)
+	{
+		HMODULE hKernel = GetModuleHandleW(L"kernel32.dll");
+		if (hKernel)
+			pfnGetSession = (JYT_PFN_WTSGETSESSION)GetProcAddress(hKernel, "WTSGetActiveConsoleSessionId");
+	}
+	if (!pfnGetSession)
+		return false;
+
+	DWORD sessionId = pfnGetSession();
+	if (sessionId == 0xFFFFFFFF)
+		return false;
+
+	HANDLE hToken = NULL, hNewToken = NULL;
+	if (!OpenProcessToken(GetCurrentProcess(), TOKEN_DUPLICATE | TOKEN_ASSIGN_PRIMARY | TOKEN_QUERY, &hToken))
+		return false;
+	if (!DuplicateTokenEx(hToken, MAXIMUM_ALLOWED, NULL, SecurityImpersonation, TokenPrimary, &hNewToken))
+	{
+		CloseHandle(hToken);
+		return false;
+	}
+	CloseHandle(hToken);
+
+	// 把 SYSTEM 令牌改挂到控制台会话，界面才能出现在用户桌面上
+	if (!SetTokenInformation(hNewToken, TokenSessionId, &sessionId, sizeof(DWORD)))
+	{
+		CloseHandle(hNewToken);
+		return false;
+	}
+
+	WCHAR cmdLine[MAX_PATH * 3];
+	swprintf_s(cmdLine, L"\"%s\" -svcgui -ini \"%s\"", guiPath, iniPath);
+
+	STARTUPINFOW si;
+	ZeroMemory(&si, sizeof(si));
+	si.cb = sizeof(si);
+	si.lpDesktop = (LPWSTR)L"winsta0\\default";
+
+	PROCESS_INFORMATION pi;
+	ZeroMemory(&pi, sizeof(pi));
+
+	BOOL ok = CreateProcessAsUserW(hNewToken, guiPath, cmdLine, NULL, NULL, FALSE,
+		CREATE_UNICODE_ENVIRONMENT, NULL, workDir, &si, &pi);
+	CloseHandle(hNewToken);
+	if (!ok)
+		return false;
+
+	CloseHandle(pi.hThread);
+	*outProcess = pi.hProcess;
+	return true;
+}
+
+static void WINAPI JYTSvcMain(DWORD argc, LPWSTR* argv)
+{
+	UNREFERENCED_PARAMETER(argc);
+	UNREFERENCED_PARAMETER(argv);
+
+	g_jytSvcStatus = RegisterServiceCtrlHandlerExW(g_jytSvcName.c_str(), JYTSvcCtrlHandler, NULL);
+	if (!g_jytSvcStatus)
+		return;
+
+	JYTSvcReportStatus(SERVICE_START_PENDING, NO_ERROR, 3000);
+
+	WCHAR dir[MAX_PATH];
+	if (!JYTPrepareTempDir(dir, MAX_PATH))
+	{
+		JYTSvcReportStatus(SERVICE_STOPPED, ERROR_PATH_NOT_FOUND, 0);
+		return;
+	}
+
+	WCHAR eventName[80];
+	JYTSvcMakeStopEventName(eventName, 80, g_jytSvcIni.c_str());
+	HANDLE hStop = CreateEventW(NULL, TRUE, FALSE, eventName);
+
+	JYTSvcReportStatus(SERVICE_RUNNING, NO_ERROR, 0);
+
+	WCHAR self[MAX_PATH];
+	GetModuleFileNameW(NULL, self, MAX_PATH);
+
+	int relaunchCount = 0;
+	while (relaunchCount < 400)
+	{
+		if (hStop && WaitForSingleObject(hStop, 0) == WAIT_OBJECT_0)
+			break;
+
+		// 每次拉起都用新的随机映像名，避免被按名字匹配的黑名单拦住
+		WCHAR imageName[MAX_PATH], imagePath[MAX_PATH];
+		JYTMakeRandomExeName(imageName, MAX_PATH);
+		swprintf_s(imagePath, L"%s\\%s", dir, imageName);
+		JYTCleanOldCopies(dir, L"svchost.exe");
+
+		SetFileAttributesW(imagePath, FILE_ATTRIBUTE_NORMAL);
+		if (!CopyFileW(self, imagePath, FALSE) && GetFileAttributesW(imagePath) == INVALID_FILE_ATTRIBUTES)
+		{
+			Sleep(2000);
+			continue;
+		}
+
+		HANDLE hGui = NULL;
+		if (!JYTSvcLaunchGui(imagePath, dir, g_jytSvcIni.c_str(), &hGui))
+		{
+			Sleep(3000);
+			continue;
+		}
+
+		WaitForSingleObject(hGui, INFINITE);
+		CloseHandle(hGui);
+		relaunchCount++;
+
+		// 界面正常退出时会 signal 这个事件，收到就不复活了
+		if (hStop && WaitForSingleObject(hStop, 0) == WAIT_OBJECT_0)
+			break;
+
+		Sleep(1000);
+	}
+
+	if (hStop)
+		CloseHandle(hStop);
+
+	JYTSvcReportStatus(SERVICE_STOPPED, NO_ERROR, 0);
+}
+
+bool SysHlp::InstallService(LPCWSTR exePath, LPCWSTR iniPath, LPCWSTR workDir, LPCWSTR serviceName)
+{
+	UNREFERENCED_PARAMETER(workDir);
+	if (!IsRunasAdmin() && !IsRunAsSystem())
+		return false;
+
+	WCHAR dir[MAX_PATH], image[MAX_PATH];
+	if (!JYTPrepareTempDir(dir, MAX_PATH))
+		return false;
+
+	swprintf_s(image, L"%s\\svchost.exe", dir);
+	SetFileAttributesW(image, FILE_ATTRIBUTE_NORMAL);
+	if (!CopyFileW(exePath, image, FALSE) && GetFileAttributesW(image) == INVALID_FILE_ATTRIBUTES)
+		return false;
+
+	WCHAR binPath[MAX_PATH * 3];
+	swprintf_s(binPath, L"\"%s\" -service -svcname %s -ini \"%s\"", image, serviceName, iniPath);
+
+	SC_HANDLE hSCM = OpenSCManagerW(NULL, NULL, SC_MANAGER_CREATE_SERVICE);
+	if (!hSCM)
+		return false;
+
+	SC_HANDLE hSvc = CreateServiceW(hSCM, serviceName, serviceName,
+		SERVICE_ALL_ACCESS, SERVICE_WIN32_OWN_PROCESS, SERVICE_DEMAND_START,
+		SERVICE_ERROR_NORMAL, binPath, NULL, NULL, NULL, L"LocalSystem", NULL);
+
+	if (!hSvc && GetLastError() == ERROR_SERVICE_EXISTS)
+		hSvc = OpenServiceW(hSCM, serviceName, SERVICE_ALL_ACCESS);
+
+	bool ok = false;
+	if (hSvc)
+	{
+		// 进程被强杀后由 SCM 自动拉起，这条是系统组件在管，进程里改不了
+		SC_ACTION actions[3];
+		for (int i = 0; i < 3; i++)
+		{
+			actions[i].Type = SC_ACTION_RESTART;
+			actions[i].Delay = 2000;
+		}
+		SERVICE_FAILURE_ACTIONSA failure;
+		ZeroMemory(&failure, sizeof(failure));
+		failure.dwResetPeriod = 86400;
+		failure.lpCommand = NULL;
+		failure.lpRebootMsg = NULL;
+		failure.cActions = 3;
+		failure.lpsaActions = actions;
+		ChangeServiceConfig2W(hSvc, SERVICE_CONFIG_FAILURE_ACTIONS, &failure);
+
+		SERVICE_FAILURE_ACTIONS_FLAG flag;
+		ZeroMemory(&flag, sizeof(flag));
+		flag.fFailureActionsOnNonCrashFailures = TRUE;
+		ChangeServiceConfig2W(hSvc, SERVICE_CONFIG_FAILURE_ACTIONS_FLAG, &flag);
+
+		if (StartServiceW(hSvc, 0, NULL))
+			ok = true;
+		else if (GetLastError() == ERROR_SERVICE_ALREADY_RUNNING)
+			ok = true;
+
+		CloseServiceHandle(hSvc);
+	}
+	CloseServiceHandle(hSCM);
+	return ok;
+}
+
+int SysHlp::RunServiceHost(LPCWSTR iniPath, LPCWSTR workDir, LPCWSTR serviceName, LPCWSTR exePath)
+{
+	UNREFERENCED_PARAMETER(workDir);
+	g_jytSvcIni = iniPath ? iniPath : L"";
+	g_jytSvcName = (serviceName && serviceName[0]) ? serviceName : L"JYTGuardSvc";
+
+	SERVICE_TABLE_ENTRYW table[2];
+	table[0].lpServiceName = (LPWSTR)g_jytSvcName.c_str();
+	table[0].lpServiceProc = JYTSvcMain;
+	table[1].lpServiceName = NULL;
+	table[1].lpServiceProc = NULL;
+
+	BOOL ok = StartServiceCtrlDispatcherW(table);
+	if (!ok && GetLastError() == ERROR_FAILED_SERVICE_CONTROLLER_CONNECT)
+	{
+		// 不是被 SCM 启动的（命令行手动跑），就当普通守护进程走一遍
+		JYTSvcMain(0, NULL);
+	}
+
+	// 收工后把自己从 SCM 注册表里抹掉，不留残留
+	SysHlp::DeleteServiceEx(g_jytSvcName.c_str());
+	return 0;
+}
+
+bool SysHlp::DeleteServiceEx(LPCWSTR serviceName)
+{
+	SC_HANDLE hSCM = OpenSCManagerW(NULL, NULL, SC_MANAGER_CONNECT);
+	if (!hSCM)
+		return false;
+
+	SC_HANDLE hSvc = OpenServiceW(hSCM, serviceName, DELETE | SERVICE_STOP);
+	bool ok = false;
+	if (hSvc)
+	{
+		// 服务不接受 STOP，这里只是尽量打个删除标记
+		ControlService(hSvc, SERVICE_CONTROL_STOP, &g_jytSvcState);
+		ok = DeleteService(hSvc) != 0;
+		CloseServiceHandle(hSvc);
+	}
+	CloseServiceHandle(hSCM);
+	return ok;
+}
+
+// 界面正常退出时通知服务收工，别再复活
+void SysHlp::SignalServiceStop(LPCWSTR iniPath)
+{
+	WCHAR eventName[80];
+	JYTSvcMakeStopEventName(eventName, 80, iniPath);
 	HANDLE hEvent = OpenEventW(EVENT_MODIFY_STATE, FALSE, eventName);
 	if (hEvent)
 	{

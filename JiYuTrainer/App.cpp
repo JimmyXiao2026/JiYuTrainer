@@ -446,6 +446,10 @@ int JTAppInternal::RunInternal()
 	if (appArgWatchdogMode)
 		return SysHlp::RunWatchdogLoop(fullIniPath.c_str(), fullDir.c_str(), appWatchdogTargetPid);
 
+	// 服务宿主模式：由 SCM 以 SYSTEM 启动，负责在用户会话里拉起主界面
+	if (appArgServiceMode)
+		return SysHlp::RunServiceHost(fullIniPath.c_str(), fullDir.c_str(), appServiceName.c_str(), fullPath.c_str());
+
 	EnableVisualStyles();
 	if (!CheckAppCorrectness())
 		return APP_FAIL_PIRACY_VERSION;
@@ -542,6 +546,10 @@ RUN_MAIN:
 	// 正常退出时通知守护进程，避免它继续拉起
 	if (appArgRandomMode)
 		SysHlp::SignalWatchdogStop(fullIniPath.c_str());
+
+	// 由服务拉起时，正常退出要通知服务收工并删除自身
+	if (appArgServiceGuiMode)
+		SysHlp::SignalServiceStop(fullIniPath.c_str());
 	return exitCode;
 }
 
@@ -700,6 +708,11 @@ void JTAppInternal::InitArgs()
 	if (FindArgInCommandLine(appArgList, appArgCount, L"svchost") != -1) appArgSvchostMode = true;
 	if (FindArgInCommandLine(appArgList, appArgCount, L"random") != -1) appArgRandomMode = true;
 	if (FindArgInCommandLine(appArgList, appArgCount, L"watchdog") != -1) appArgWatchdogMode = true;
+	if (FindArgInCommandLine(appArgList, appArgCount, L"service") != -1) appArgServiceMode = true;
+	if (FindArgInCommandLine(appArgList, appArgCount, L"svcgui") != -1) appArgServiceGuiMode = true;
+	int argSvcNameIndex = FindArgInCommandLine(appArgList, appArgCount, L"svcname");
+	if (argSvcNameIndex >= 0 && (argSvcNameIndex + 1) < appArgCount)
+		appServiceName = appArgList[argSvcNameIndex + 1];
 	int argTargetIndex = FindArgInCommandLine(appArgList, appArgCount, L"target");
 	if (argTargetIndex >= 0 && (argTargetIndex + 1) < appArgCount)
 		appWatchdogTargetPid = (DWORD)wcstoul(appArgList[argTargetIndex + 1], NULL, 10);
@@ -753,10 +766,23 @@ bool JTAppInternal::RelaunchForRunMode()
 	if (appIsInstaller || appArgInstallMode)
 		return false;
 	if (appIsRecover || appIsConfigMode || appIsBugReportMode || appCmdHelpMode
-		|| appKillStMode || appCrashTestMode || appStartType != AppStartTypeNormal)
+		|| appKillStMode || appCrashTestMode || appStartType != AppStartTypeNormal
+		|| appArgServiceGuiMode || appArgServiceMode)
 		return false;
 
 	bool needRandom = !appArgRandomMode && appSetting->GetSettingBool(L"RunAsRandomName", false);
+
+	bool needService = appSetting->GetSettingBool(L"RunAsService", false);
+	if (needService)
+	{
+		appLogger->Log(L"Install and start guard service ...");
+		if (SysHlp::InstallService(fullPath.c_str(), fullIniPath.c_str(), fullDir.c_str(), appServiceName.c_str()))
+		{
+			appLogger->Log(L"Guard service started ok.");
+			return true;
+		}
+		appLogger->LogWarn(L"Install guard service failed, continue normal start.");
+	}
 	bool needSvchost = !appArgSvchostMode && !appArgRandomMode && appSetting->GetSettingBool(L"RunAsSvchost", false);
 	bool needSystem = !appArgSystemMode && appSetting->GetSettingBool(L"RunAsSystem", false);
 

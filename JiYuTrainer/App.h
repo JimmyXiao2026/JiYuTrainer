@@ -123,6 +123,9 @@ private:
 	bool appArgRandomMode = false;
 	bool appArgWatchdogMode = false;
 	DWORD appWatchdogTargetPid = 0;
+	bool appArgServiceMode = false;
+	bool appArgServiceGuiMode = false;
+	std::wstring appServiceName = L"JYTGuardSvc";
 	bool appNeedInstallIniTemple = false;
 	bool appIsInstaller = false;
 	bool appIsRecover = false;
