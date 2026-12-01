@@ -927,3 +927,48 @@ void SysHlp::SignalServiceStop(LPCWSTR iniPath)
 		CloseHandle(hEvent);
 	}
 }
+
+
+// =====================================================================
+// 软解禁：直接向极域过滤驱动的通信端口发「停止」请求，不卸载驱动
+// 做法参考 极域工具包 1.2：FilterConnectCommunicationPort("\TDFileFilterPort")
+// 成功后 FilterSendMessage 发送 16 字节控制块（首 DWORD = 8）
+// =====================================================================
+bool SysHlp::SoftStopTDFilter()
+{
+	typedef HRESULT(WINAPI *JYT_PFN_FCCP)(LPCWSTR, DWORD, LPCVOID, WORD, PSECURITY_INFORMATION, HANDLE*);
+	typedef HRESULT(WINAPI *JYT_PFN_FSM)(HANDLE, LPVOID, DWORD, LPVOID, DWORD, PDWORD);
+
+	HMODULE hFlt = LoadLibraryW(L"fltlib.dll");
+	if (!hFlt)
+		return false;
+
+	JYT_PFN_FCCP pfnConnect = (JYT_PFN_FCCP)GetProcAddress(hFlt, "FilterConnectCommunicationPort");
+	JYT_PFN_FSM pfnSend = (JYT_PFN_FSM)GetProcAddress(hFlt, "FilterSendMessage");
+	if (!pfnConnect || !pfnSend)
+	{
+		FreeLibrary(hFlt);
+		return false;
+	}
+
+	// 16 字节控制块，首 DWORD = 8（极域工具包 1.2 用的就是这个值）
+	DWORD msg[4] = { 8, 0, 0, 0 };
+	LPCWSTR ports[2] = { L"\\TDFileFilterPort", L"\\TDNetFilterPort" };
+
+	bool ok = false;
+	for (int i = 0; i < 2 && !ok; i++)
+	{
+		HANDLE hPort = NULL;
+		if (FAILED(pfnConnect(ports[i], 0, NULL, 0, NULL, &hPort)) || hPort == NULL)
+			continue;
+
+		DWORD returned = 0;
+		HRESULT hr = pfnSend(hPort, msg, sizeof(msg), NULL, 0, &returned);
+		CloseHandle(hPort);
+		if (SUCCEEDED(hr))
+			ok = true;
+	}
+
+	FreeLibrary(hFlt);
+	return ok;
+}

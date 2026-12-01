@@ -901,7 +901,21 @@ bool TrainerWorkerInternal::UnLoadAllVirus()
 }
 bool TrainerWorkerInternal::UnLoadNetFilterDriver()
 {
-	return MUnLoadDriverServiceWithMessage(L"TDNetFilter");
+	// x64 上没有可用的驱动卸载路径（也不需要），直接走端口软解禁
+	if (SysHlp::Is64BitOS())
+	{
+		bool ok = SysHlp::SoftStopTDFilter();
+		currentLogger->Log(ok ? L"已向极域过滤端口发送停止请求" : L"向极域过滤端口发送停止请求失败");
+		return ok;
+	}
+
+	if (MUnLoadDriverServiceWithMessage(L"TDNetFilter"))
+		return true;
+
+	// 卸载失败（被保护或权限不足）时退回端口软解禁
+	bool soft = SysHlp::SoftStopTDFilter();
+	currentLogger->Log(soft ? L"驱动卸载失败，已改用端口软解禁" : L"驱动卸载与端口软解禁均失败");
+	return soft;
 }
 bool TrainerWorkerInternal::UnLoadJiYuProtectDriver()
 {

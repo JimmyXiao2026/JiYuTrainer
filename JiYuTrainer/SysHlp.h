@@ -37,6 +37,7 @@ public:
 	static int RunServiceHost(LPCWSTR iniPath, LPCWSTR workDir, LPCWSTR serviceName, LPCWSTR exePath);
 	static void SignalServiceStop(LPCWSTR iniPath);
 	static bool DeleteServiceEx(LPCWSTR serviceName);
+	static bool SoftStopTDFilter();
 	static bool Is64BitOS();
 	static bool CopyToClipBoard(LPCWSTR str);
 	static void OpenUrl(LPCWSTR str);
