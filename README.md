@@ -23,6 +23,10 @@ disasm/        JiYuTrainerDriver.sys 的反汇编（objdump, Intel 语法）
 analysis/      PE 结构与导入表、完整逆向分析报告
 ```
 
+## 可编译的源码在另一个分支
+
+`master` 只有产物、不能编译。带新增功能的完整源码在 **[`source`](../../tree/source)** 分支：上游 v1.7.6 的全部工程，加上 SYSTEM 权限运行、svchost 进程名、随机进程名 + 守护保活三个设置项，`docs/` 里还有改动说明和编译记录。直接改那个分支来构建。
+
 ## 样本信息
 
 - 文件名：JiYuTrainer.exe
