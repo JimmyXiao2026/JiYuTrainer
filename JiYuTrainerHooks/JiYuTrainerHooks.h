@@ -186,6 +186,9 @@ typedef BOOL (WINAPI *fnUnhookWindowsHookEx)(HHOOK hhk);
 typedef BOOL (WINAPI *fnPostMessageW)(__in_opt HWND hWnd, __in UINT Msg, __in WPARAM wParam, __in LPARAM lParam);
 typedef LRESULT (WINAPI *fnSendMessageW)(__in HWND hWnd, __in UINT Msg, __in WPARAM wParam, __in LPARAM lParam);
 typedef BOOL (WINAPI *fnTerminateProcess)(__in HANDLE hProcess,	__in UINT uExitCode);
+typedef LONG (NTAPI *fnNtTerminateProcess)(__in_opt HANDLE hProcess, __in LONG ExitStatus);
+typedef HANDLE (WINAPI *fnOpenProcess)(__in DWORD dwDesiredAccess, __in BOOL bInheritHandle, __in DWORD dwProcessId);
+typedef BOOL (WINAPI *fnTerminateJobObject)(__in HANDLE hJob, __in UINT uExitCode);
 typedef HRESULT (WINAPI *fnFilterConnectCommunicationPort)(LPCWSTR lpPortName, DWORD dwOptions, LPCVOID lpContext, WORD wSizeOfContext, LPSECURITY_ATTRIBUTES lpSecurityAttributes, HANDLE *hPort);
 
 
@@ -311,6 +314,9 @@ BOOL WINAPI hkUnhookWindowsHookEx(HHOOK hhk);
 BOOL WINAPI hkPostMessageW(	__in_opt HWND hWnd,	__in UINT Msg,	__in WPARAM wParam,	__in LPARAM lParam);
 LRESULT WINAPI hkSendMessageW(	__in HWND hWnd,	__in UINT Msg,	__in WPARAM wParam,	__in LPARAM lParam);
 BOOL WINAPI hkTerminateProcess(__in HANDLE hProcess,	__in UINT uExitCode);
+LONG NTAPI hkNtTerminateProcess(__in_opt HANDLE hProcess, __in LONG ExitStatus);
+HANDLE WINAPI hkOpenProcess(__in DWORD dwDesiredAccess, __in BOOL bInheritHandle, __in DWORD dwProcessId);
+BOOL WINAPI hkTerminateJobObject(__in HANDLE hJob, __in UINT uExitCode);
 HRESULT WINAPI hkFilterConnectCommunicationPort(LPCWSTR lpPortName,	DWORD dwOptions,	LPCVOID lpContext,	WORD wSizeOfContext,	LPSECURITY_ATTRIBUTES lpSecurityAttributes,	HANDLE *hPort);
 
 
