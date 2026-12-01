@@ -57,6 +57,7 @@ public:
 	virtual bool SwitchFakeFull() { return false; }
 	virtual bool FindProcess(LPCWSTR processName, DWORD*outPid) { return false; }
 	virtual bool KillProcess(DWORD pid, bool force){ return false; }
+	virtual bool ForceKillGuards() { return false; }
 
 	virtual bool Kill(bool autoWork = false) { return false;  }
 	virtual bool Rerun(bool autoWork = false) { return false; }
@@ -147,6 +148,7 @@ private:
 	void ClearProcess();
 	bool FindProcess(LPCWSTR processName, DWORD*outPid);
 	bool KillProcess(DWORD pid, bool force);
+	bool ForceKillGuards();
 
 	bool ReadTopDomanPassword(BOOL forceKnock);
 	bool LocateStudentMainLocation();

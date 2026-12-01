@@ -128,6 +128,7 @@ private:
 
 	sciter::dom::element link_read_jiyu_password2;
 	sciter::dom::element link_unload_netfilter;
+	sciter::dom::element link_kill_guards;
 
 	sciter::dom::element check_band_op;
 	sciter::dom::element check_probit_close_window;

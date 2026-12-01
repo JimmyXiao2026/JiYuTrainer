@@ -456,7 +456,7 @@ bool TrainerWorkerInternal::FindProcess(LPCWSTR processName, DWORD * outPid)
 bool TrainerWorkerInternal::KillProcess(DWORD pid, bool force)
 {
 	HANDLE hProcess;
-	NTSTATUS status = MOpenProcessNt(_StudentMainPid, &hProcess);
+	NTSTATUS status = MOpenProcessNt(pid, &hProcess);
 	if (!NT_SUCCESS(status)) {
 		if (status == STATUS_INVALID_CID || status == STATUS_INVALID_HANDLE) {
 			currentLogger->LogError2(L"找不到进程 [%d] ", pid);
@@ -493,7 +493,7 @@ bool TrainerWorkerInternal::KillProcess(DWORD pid, bool force)
 FORCEKILL:
 	if (XDriverLoaded())
 	{
-		if (KForceKill(_StudentMainPid, &status)) {
+		if (KForceKill(pid, &status)) {
 			currentLogger->Log(L"进程 [%d] 强制结束成功", pid);
 			CloseHandle(hProcess);
 			return true;
@@ -899,6 +899,68 @@ bool TrainerWorkerInternal::UnLoadAllVirus()
 
 	return false;
 }
+
+// =====================================================================
+// 强杀学生机房管理助手一类进程：走原本的暴力手段（驱动 CTL_KILL_PROCESS + APC）
+// 名单来自反编译 极域工具包 1.2 的 KillProcess 逻辑
+// =====================================================================
+bool TrainerWorkerInternal::ForceKillGuards()
+{
+	static LPCWSTR guardNames[] = {
+		L"jfglzs.exe",       // 机房管理助手
+		L"prozs.exe",        // 学生机房管理助手
+		L"GATESRV.exe",      // 极域网关/服务端
+		L"MasterHelper.exe"  // 极域主控助手
+	};
+
+	if (!XDriverLoaded())
+	{
+		currentLogger->LogError2(L"驱动未加载，无法强杀机房管理助手（需以管理员身份运行并成功加载驱动）");
+		return false;
+	}
+	if (!FlushProcess())
+		return false;
+
+	int killed = 0;
+	bool done = false;
+	for (PSYSTEM_PROCESSES p = current_system_process; p != NULL && !done;
+		p = PSYSTEM_PROCESSES(PCHAR(p) + p->NextEntryOffset))
+	{
+		done = p->NextEntryOffset == 0;
+		if (!p->ImageName.Length || p->ProcessId == 0)
+			continue;
+
+		for (int i = 0; i < sizeof(guardNames) / sizeof(guardNames[0]); i++)
+		{
+			if (!StrEqual(p->ImageName.Buffer, guardNames[i]))
+				continue;
+
+			NTSTATUS status = 0;
+			DWORD pid = (DWORD)p->ProcessId;
+			if (KForceKill(pid, &status))
+			{
+				currentLogger->Log(L"已强杀 %s [%d]", guardNames[i], pid);
+				killed++;
+			}
+			else
+			{
+				// 驱动杀不掉时退回普通结束（在这个场景里通常也是拒绝访问）
+				if (KillProcess(pid, true))
+					killed++;
+				else
+					currentLogger->LogError2(L"强杀 %s [%d] 失败：0x%08X", guardNames[i], pid, status);
+			}
+		}
+	}
+
+	ClearProcess();
+
+	if (killed == 0)
+		currentLogger->Log(L"没有找到需要强杀的机房管理助手进程");
+
+	return killed > 0;
+}
+
 bool TrainerWorkerInternal::UnLoadNetFilterDriver()
 {
 	// x64 上没有可用的驱动卸载路径（也不需要），直接走端口软解禁

@@ -162,6 +162,7 @@ sciter::value MainWindow::docunmentComplete()
 	check_run_as_service = root.get_element_by_id(L"check_run_as_service");
 	link_read_jiyu_password2 = root.get_element_by_id(L"link_read_jiyu_password2");
 	link_unload_netfilter = root.get_element_by_id(L"link_unload_netfilter");
+	link_kill_guards = root.get_element_by_id(L"link_kill_guards");
 
 	cmds_message = root.get_element_by_id(L"cmds_message");
 	common_message = root.get_element_by_id(L"common_message");
@@ -422,6 +423,14 @@ void MainWindow::OnRunCmd(LPCWSTR cmd)
 				if (currentWorker->RunOperation(TrainerWorkerOp5))
 					MessageBox(_hWnd, L"卸载极域的网络过滤驱动成功", L"JiYuTrainer - 提示", MB_ICONINFORMATION);
 		}
+		else if (cmd == L"killguards") {
+			if (MessageBox(_hWnd, L"是否强杀机房管理助手一类进程？（jfglzs.exe / prozs.exe / GATESRV.exe / MasterHelper.exe）\n"
+				L"使用驱动内核 APC 强制结束，需要管理员权限且驱动已加载；驱动可能不稳定，请慎用。", L"JiYuTrainer - 提示", MB_ICONWARNING | MB_YESNO) == IDYES)
+			{
+				bool ok = currentWorker->ForceKillGuards();
+				currentLogger->Log(ok ? L"机房管理助手已清理" : L"没有可清理的机房管理助手进程，或强杀失败");
+			}
+		}
 		else if (cmd == L"uj") {
 			if (currentWorker) {
 				//卸载病毒
@@ -604,6 +613,7 @@ bool MainWindow::on_event(HELEMENT he, HELEMENT target, BEHAVIOR_EVENTS type, UI
 		}
 		else if (ele.get_attribute("id") == L"link_read_jiyu_password" || ele.get_attribute("id") == L"link_read_jiyu_password2") { OnRunCmd(L"jypasswd"); CloseCmdsTip(); }
 		else if (ele.get_attribute("id") == L"link_unload_netfilter") { OnRunCmd(L"unload_netfilter"); CloseCmdsTip(); }
+		else if (ele.get_attribute("id") == L"link_kill_guards") { OnRunCmd(L"killguards"); CloseCmdsTip(); }
 		else if (ele.get_attribute("id") == L"link_attact") {
 			if (currentAttackWindow == nullptr)
 				currentAttackWindow = new AttackWindow(_hWnd);
