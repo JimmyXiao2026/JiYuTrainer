@@ -1,0 +1,26 @@
+File: JiYuTrainer.exe
+Size: 4712960
+Machine: 0x014C (x86)
+TimeDateStamp: 1617986348
+SHA256: 03231f35406136a3aa0c41b2e89375451177fe8cb025ed1341443b4bd4c21c7f
+Sections:
+  .text    vsize=506376   raw=506880   entropy=6.61
+  .rdata   vsize=140354   raw=140800   entropy=5.51
+  .data    vsize=9840     raw=4608     entropy=3.71
+  .rsrc    vsize=4033512  raw=4033536  entropy=7.67
+  .reloc   vsize=25632    raw=26112    entropy=6.68
+Imports:
+  IPHLPAPI.DLL: SendARP, GetExtendedTcpTable
+  WS2_32.dll: accept, listen, recvfrom, getaddrinfo, freeaddrinfo, ioctlsocket, __WSAFDIsSet, select, bind, gethostname, WSASetLastError, getpeername, getsockname, connect, getsockopt, send, recv, WSAGetLastError, InetPtonW, WSAIoctl, htons, socket, setsockopt, WSAAddressToStringW
+  COMCTL32.dll: InitCommonControlsEx
+  dbghelp.dll: MiniDumpWriteDump
+  SHLWAPI.dll: PathFileExistsW, SHDeleteKeyW, PathRenameExtensionW, PathRemoveFileSpecW
+  KERNEL32.dll: GetCurrentThreadId, GetCurrentProcessId, GetCurrentProcess, IsDebuggerPresent, SetUnhandledExceptionFilter, GetProcAddress, GetModuleHandleW, GetTempPathW, CreateDirectoryW, CopyFileW, LoadLibraryW, DeleteFileW, Sleep, TerminateProcess, FindResourceW, LoadResource, LockResource, SizeofResource, WriteFile, SetFileAttributesW, CreateMutexW, DebugBreak, LocalFree, GetModuleFileNameW
+  USER32.dll: GetMessageW, SetMenuItemBitmaps, LoadBitmapW, GetSubMenu, LoadMenuW, RegisterWindowMessageW, RegisterHotKey, ExitWindowsEx, TrackPopupMenu, DispatchMessageW, PostQuitMessage, UnregisterHotKey, RegisterClassExW, LoadCursorW, UpdateWindow, GetDesktopWindow, GetWindow, CallNextHookEx, GetWindowRect, DestroyWindow, PostMessageW, DialogBoxParamW, EnableWindow, GetDlgItemTextW
+  GDI32.dll: SetTextColor, SetBkColor, DeleteObject, GetStockObject, CreateFontW
+  COMDLG32.dll: GetOpenFileNameW
+  ADVAPI32.dll: RegQueryValueExW, CryptDestroyKey, CryptAcquireContextW, CryptEncrypt, CryptCreateHash, CryptHashData, CryptDestroyHash, CryptImportKey, CryptGetHashParam, OpenSCManagerW, CreateServiceW, CloseServiceHandle, OpenServiceW, StartServiceW, ControlService, DeleteService, RegOpenKeyExW, LookupPrivilegeValueW, CryptReleaseContext, GetTokenInformation, RegCloseKey, OpenProcessToken, AdjustTokenPrivileges
+  SHELL32.dll: CommandLineToArgvW, Shell_NotifyIconW, ShellExecuteW
+  ntdll.dll: RtlUnwind
+  WININET.dll: InternetGetConnectedState
+  WLDAP32.dll: #118, #216, #142, #41, #14, #79, #145, #26, #127, #46, #301, #133, #208, #167, #27, #147
