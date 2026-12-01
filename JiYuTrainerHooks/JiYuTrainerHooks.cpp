@@ -89,6 +89,7 @@ doNotShowVirusWindow = true, forceDisableWatchDog = false;
 bool isLocked = false, gbCurrentIsTop = false, isGbFounded = false;
 std::list<std::wstring> runOPWhiteList;
 bool forceKill = false;
+bool silentBlockShutdown = true;   // 静默拦截关机/重启，不弹窗
 int wdCount = 0;
 WCHAR mainIniPath[MAX_PATH];
 WCHAR mainFullPath[MAX_PATH];
@@ -118,6 +119,9 @@ fnSetWindowLongA faSetWindowLongA = NULL;
 fnSetWindowLongW faSetWindowLongW = NULL;
 fnShowWindow faShowWindow = NULL;
 fnExitWindowsEx faExitWindowsEx = NULL;
+fnInitiateShutdownW faInitiateShutdownW = NULL;
+fnInitiateSystemShutdownExW faInitiateSystemShutdownExW = NULL;
+fnSetSystemPowerState faSetSystemPowerState = NULL;
 fnShellExecuteW faShellExecuteW = NULL;
 fnShellExecuteExW faShellExecuteExW = NULL;
 fnCreateProcessA faCreateProcessA = NULL;
@@ -155,7 +159,7 @@ hk21 = 0, hk22 = 0, hk23 = 0, hk24 = 0,
 hk25 = 0, hk26 = 0, hk27 = 0, hk28 = 0,
 hk29 = 0, hk30 = 0, hk31 = 0, hk32 = 0,
 hk33 = 0, hk34 = 0, hk35 = 0, hk36 = 0,
-hk37 = 0, hk38 = 0, hk39 = 0, hk40 = 0;
+hk37 = 0, hk38 = 0, hk39 = 0, hk40 = 0, hk41 = 0, hk42 = 0, hk43 = 0;
 
 void VUnloadAll() {
 
@@ -340,6 +344,9 @@ void VInitSettings()
 	GetPrivateProfileString(L"JTSettings", L"AllowControl", L"FALSE", w, 32, mainIniPath);
 	if (StrEqual(w, L"TRUE") || StrEqual(w, L"true") || StrEqual(w, L"1")) allowControl = true;
 	else allowControl = false;
+	GetPrivateProfileString(L"JTSettings", L"SilentBlockShutdown", L"TRUE", w, 32, mainIniPath);
+	if (!StrEqual(w, L"TRUE") && !StrEqual(w, L"true") && !StrEqual(w, L"1")) silentBlockShutdown = false;
+	else silentBlockShutdown = true;
 }
 void VLaterInit()
 {
@@ -1033,7 +1040,12 @@ void VInstallHooks(VirusMode mode) {
 	faCreateProcessA = (fnCreateProcessA)GetProcAddress(hKernel32, "CreateProcessA");
 	faWinExec = (fnWinExec)GetProcAddress(hKernel32, "WinExec");
 
+	HMODULE hAdvapi32 = GetModuleHandle(L"advapi32.dll");
+	HMODULE hPowrProf = GetModuleHandle(L"powrprof.dll");
 	faExitWindowsEx = (fnExitWindowsEx)GetProcAddress(hUser32, "ExitWindowsEx");
+	faInitiateShutdownW = (fnInitiateShutdownW)GetProcAddress(hAdvapi32, "InitiateShutdownW");
+	faInitiateSystemShutdownExW = (fnInitiateSystemShutdownExW)GetProcAddress(hAdvapi32, "InitiateSystemShutdownExW");
+	faSetSystemPowerState = (fnSetSystemPowerState)GetProcAddress(hPowrProf, "SetSystemPowerState");
 	//faShellExecuteW = (fnShellExecuteW)GetProcAddress(hShell32, "ShellExecuteW");
 	//faShellExecuteExW = (fnShellExecuteExW)GetProcAddress(hShell32, "ShellExecuteExW");
 
@@ -1075,6 +1087,9 @@ void VInstallHooks(VirusMode mode) {
 		hk17 = Mhook_SetHook((PVOID*)&faSetWindowLongW, hkSetWindowLongW);
 		hk18 = Mhook_SetHook((PVOID*)&faShowWindow, hkShowWindow);
 		hk19 = Mhook_SetHook((PVOID*)&faExitWindowsEx, hkExitWindowsEx);
+		if (faInitiateShutdownW) hk41 = Mhook_SetHook((PVOID*)&faInitiateShutdownW, hkInitiateShutdownW);
+		if (faInitiateSystemShutdownExW) hk42 = Mhook_SetHook((PVOID*)&faInitiateSystemShutdownExW, hkInitiateSystemShutdownExW);
+		if (faSetSystemPowerState) hk43 = Mhook_SetHook((PVOID*)&faSetSystemPowerState, hkSetSystemPowerState);
 
 		//hk20 = Mhook_SetHook((PVOID*)&faShellExecuteW, hkShellExecuteW);
 		//if(faShellExecuteExW) hk21 = Mhook_SetHook((PVOID*)&faShellExecuteExW, hkShellExecuteExW);
@@ -1114,6 +1129,9 @@ void VInstallHooks(VirusMode mode) {
 
 		hk8 = Mhook_SetHook((PVOID*)&faSetWindowsHookExA, hkSetWindowsHookExA);
 		hk19 = Mhook_SetHook((PVOID*)&faExitWindowsEx, hkExitWindowsEx);
+		if (faInitiateShutdownW) hk41 = Mhook_SetHook((PVOID*)&faInitiateShutdownW, hkInitiateShutdownW);
+		if (faInitiateSystemShutdownExW) hk42 = Mhook_SetHook((PVOID*)&faInitiateSystemShutdownExW, hkInitiateSystemShutdownExW);
+		if (faSetSystemPowerState) hk43 = Mhook_SetHook((PVOID*)&faSetSystemPowerState, hkSetSystemPowerState);
 		hk22 = Mhook_SetHook((PVOID*)&faCreateProcessW, hkCreateProcessW);
 	}
 }
@@ -1139,6 +1157,9 @@ void VUnInstallHooks() {
 	if (hk18) Mhook_Unhook((PVOID*)&faShowWindow);
 
 	if (hk19) Mhook_Unhook((PVOID*)&faExitWindowsEx);
+	if (hk41) Mhook_Unhook((PVOID*)&faInitiateShutdownW);
+	if (hk42) Mhook_Unhook((PVOID*)&faInitiateSystemShutdownExW);
+	if (hk43) Mhook_Unhook((PVOID*)&faSetSystemPowerState);
 	if (hk20) Mhook_Unhook((PVOID*)&faShellExecuteW);
 	if (hk21) Mhook_Unhook((PVOID*)&faShellExecuteExW);
 	if (hk22) Mhook_Unhook((PVOID*)&faCreateProcessW);
@@ -1382,17 +1403,52 @@ BOOL WINAPI hkBringWindowToTop(HWND hWnd)
 	}
 	return faBringWindowToTop(hWnd);
 }
+// 关机/重启拦截的统一步径：静默模式直接拒绝，否则弹窗询问
+static bool VShutdownAllowed(const wchar_t* actionText)
+{
+	if (silentBlockShutdown)
+		return false;
+	wchar_t str[64];
+	swprintf_s(str, L"极域电子教室试图%s，是否允许极域继续操作？", actionText);
+	return MessageBox(NULL, str, L"JiYu Killer 防护警告", MB_ICONEXCLAMATION | MB_YESNO) == IDYES;
+}
 BOOL WINAPI hkExitWindowsEx(UINT uFlags, DWORD dwReason) {
-	const wchar_t* op = L"";
+	const wchar_t* op = L"关机或重启";
 	if((uFlags & EWX_POWEROFF) == EWX_POWEROFF) op = L"关闭您的计算机";
 	else if ((uFlags & EWX_REBOOT) == EWX_REBOOT) op = L"重启您的计算机";
 	else if ((uFlags & EWX_LOGOFF) == EWX_LOGOFF) op = L"注销您的计算机";
-	wchar_t str[37];
-	swprintf_s(str, L"极域电子教室试图%s，是否允许极域继续操作？", op);
-	if (MessageBox(NULL, str, L"JiYu Killer 防护警告", MB_ICONEXCLAMATION | MB_YESNO) == IDYES) 
+	if (VShutdownAllowed(op))
 		return faExitWindowsEx(uFlags, dwReason);
 	SetLastError(ERROR_ACCESS_DENIED);
 	return FALSE;
+}
+BOOL WINAPI hkInitiateShutdownW(LPWSTR lpMachineName, LPWSTR lpMessage, DWORD dwGracePeriod, DWORD dwShutdownFlags, DWORD dwReason)
+{
+	if (!VShutdownAllowed((dwShutdownFlags & SHUTDOWN_RESTART) ? L"重启您的计算机" : L"关闭您的计算机"))
+	{
+		SetLastError(ERROR_ACCESS_DENIED);
+		return FALSE;
+	}
+	return faInitiateShutdownW(lpMachineName, lpMessage, dwGracePeriod, dwShutdownFlags, dwReason);
+}
+BOOL WINAPI hkInitiateSystemShutdownExW(LPWSTR lpMachineName, LPWSTR lpMessage, DWORD dwTimeout, BOOL bForceAppsClosed, BOOL bRebootAfterShutdown, DWORD dwReason)
+{
+	if (!VShutdownAllowed(bRebootAfterShutdown ? L"重启您的计算机" : L"关闭您的计算机"))
+	{
+		SetLastError(ERROR_ACCESS_DENIED);
+		return FALSE;
+	}
+	return faInitiateSystemShutdownExW(lpMachineName, lpMessage, dwTimeout, bForceAppsClosed, bRebootAfterShutdown, dwReason);
+}
+BOOL WINAPI hkSetSystemPowerState(BOOL fSuspend, BOOL fForce)
+{
+	// 只拦真正的关机，休眠/待机放行
+	if (!fSuspend && !VShutdownAllowed(L"关闭您的计算机"))
+	{
+		SetLastError(ERROR_ACCESS_DENIED);
+		return FALSE;
+	}
+	return faSetSystemPowerState(fSuspend, fForce);
 }
 HINSTANCE WINAPI hkShellExecuteW(HWND hwnd, LPCWSTR lpOperation, LPCWSTR lpFile, LPCWSTR lpParameters, LPCWSTR lpDirectory, INT nShowCmd) {
 
@@ -1429,7 +1485,7 @@ BOOL WINAPI hkCreateProcessW(LPCWSTR lpApplicationName, LPWSTR lpCommandLine, LP
 
 	LPCWSTR lowStr = StringHlp::StrLoW(exePath);
 	if (StringHlp::StrContainsW(lowStr, L"shutdown.exe", NULL)) {
-		if (MessageBox(NULL, L"极域电子教室试图关机或重启，是否允许极域继续操作？", L"JiYu Killer 防护警告", MB_ICONEXCLAMATION | MB_YESNO) == IDNO) canContinue = false;
+		if (!VShutdownAllowed(L"关机或重启")) canContinue = false;
 	} 
 	else if (StringHlp::StrContainsW(lowStr, L"jiyutrainer.exe", NULL) 
 		|| StringHlp::StrContainsW(lowStr, L"explorer", NULL)
@@ -1463,7 +1519,7 @@ BOOL WINAPI hkCreateProcessA(LPCSTR lpApplicationName, LPSTR lpCommandLine, LPSE
 	LPCWSTR lowStrW = StringHlp::AnsiToUnicode(lowStr);
 
 	if (StringHlp::StrContainsA(lowStr, "shutdown.exe", NULL)) {
-		if (MessageBox(NULL, L"极域电子教室试图关机或重启，是否允许极域继续操作？", L"JiYu Killer 防护警告", MB_ICONEXCLAMATION | MB_YESNO) == IDNO) canContinue = false;
+		if (!VShutdownAllowed(L"关机或重启")) canContinue = false;
 	}
 	else if (StringHlp::StrContainsA(lowStr, "jiyutrainer.exe", NULL)
 		|| StringHlp::StrContainsA(lowStr, "explorer", NULL)
@@ -1490,7 +1546,7 @@ UINT WINAPI hkWinExec(LPCSTR lpCmdLine, UINT uCmdShow) {
 	LPCWSTR uniStr = StringHlp::AnsiToUnicode(lpCmdLine);
 	LPCWSTR lowStr = StringHlp::StrLoW(uniStr);
 	if (StringHlp::StrContainsW(lowStr, L"shutdown.exe", NULL)) {
-		if (MessageBox(NULL, L"极域电子教室试图关机或重启，是否允许极域继续操作？", L"JiYu Killer 防护警告", MB_ICONEXCLAMATION | MB_YESNO) == IDNO) canContinue = false;
+		if (!VShutdownAllowed(L"关机或重启")) canContinue = false;
 	}
 	else if (StringHlp::StrContainsW(lowStr, L"jiyutrainer.exe", NULL)
 		|| StringHlp::StrContainsW(lowStr, L"explorer", NULL)

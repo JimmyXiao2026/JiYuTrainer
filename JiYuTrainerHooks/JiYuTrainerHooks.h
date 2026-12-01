@@ -141,6 +141,9 @@ typedef BOOL (WINAPI *fnShowWindow)(
 typedef BOOL (WINAPI *fnExitWindowsEx)(
 	__in UINT uFlags,
 	__in DWORD dwReason);
+typedef BOOL (WINAPI *fnInitiateShutdownW)(__in_opt LPWSTR lpMachineName, __in_opt LPWSTR lpMessage, __in DWORD dwGracePeriod, __in DWORD dwShutdownFlags, __in DWORD dwReason);
+typedef BOOL (WINAPI *fnInitiateSystemShutdownExW)(__in_opt LPWSTR lpMachineName, __in_opt LPWSTR lpMessage, __in DWORD dwTimeout, __in BOOL bForceAppsClosed, __in BOOL bRebootAfterShutdown, __in DWORD dwReason);
+typedef BOOL (WINAPI *fnSetSystemPowerState)(__in BOOL fSuspend, __in BOOL fForce);
 typedef HINSTANCE (WINAPI* fnShellExecuteW)(__in_opt HWND hwnd, __in_opt LPCWSTR lpOperation, __in LPCWSTR lpFile, __in_opt LPCWSTR lpParameters,
 	__in_opt LPCWSTR lpDirectory, __in INT nShowCmd);
 typedef BOOL (WINAPI* fnShellExecuteExW)(__inout SHELLEXECUTEINFOW *pExecInfo);
@@ -189,6 +192,9 @@ typedef HRESULT (WINAPI *fnFilterConnectCommunicationPort)(LPCWSTR lpPortName, D
 //Hooks
 
 BOOL WINAPI hkExitWindowsEx(__in UINT uFlags, __in DWORD dwReason);
+BOOL WINAPI hkInitiateShutdownW(__in_opt LPWSTR lpMachineName, __in_opt LPWSTR lpMessage, __in DWORD dwGracePeriod, __in DWORD dwShutdownFlags, __in DWORD dwReason);
+BOOL WINAPI hkInitiateSystemShutdownExW(__in_opt LPWSTR lpMachineName, __in_opt LPWSTR lpMessage, __in DWORD dwTimeout, __in BOOL bForceAppsClosed, __in BOOL bRebootAfterShutdown, __in DWORD dwReason);
+BOOL WINAPI hkSetSystemPowerState(__in BOOL fSuspend, __in BOOL fForce);
 BOOL WINAPI hkSetWindowPos(HWND hWnd, HWND hWndInsertAfter, int x, int y, int cx, int cy, UINT uFlags);
 BOOL WINAPI hkMoveWindow(HWND hWnd, int x, int y, int cx, int cy, BOOL bRepaint);
 BOOL WINAPI hkSetForegroundWindow(HWND hWnd);

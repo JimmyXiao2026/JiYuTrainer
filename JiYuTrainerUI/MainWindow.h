@@ -86,6 +86,7 @@ private:
 	bool setProhibitKillProcess = true;
 	bool setProhibitCloseWindow = true;
 	bool setBandAllRunOp = false;
+	bool setSilentBlockShutdown = true;
 	bool setDoNotShowTrayIcon = false;
 	bool setAutoUpdate = true;
 	bool setRunAsSystem = false;
@@ -131,6 +132,7 @@ private:
 	sciter::dom::element link_kill_guards;
 
 	sciter::dom::element check_band_op;
+	sciter::dom::element check_silent_shutdown;
 	sciter::dom::element check_probit_close_window;
 	sciter::dom::element check_probit_terminate_process;
 	sciter::dom::element check_allow_op;

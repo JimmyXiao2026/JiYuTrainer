@@ -149,6 +149,7 @@ sciter::value MainWindow::docunmentComplete()
 	status_protect = root.get_element_by_id(L"status_protect");
 	
 	check_band_op = root.get_element_by_id(L"check_band_op");
+	check_silent_shutdown = root.get_element_by_id(L"check_silent_shutdown");
 	check_probit_close_window = root.get_element_by_id(L"check_probit_close_window");
 	check_probit_terminate_process = root.get_element_by_id(L"check_probit_terminate_process");
 	check_allow_op = root.get_element_by_id(L"check_allow_op");
@@ -818,6 +819,7 @@ void MainWindow::LoadSettings()
 	setProhibitKillProcess = settings->GetSettingBool(L"ProhibitKillProcess", true);
 	setProhibitCloseWindow = settings->GetSettingBool(L"ProhibitCloseWindow", true);
 	setBandAllRunOp = settings->GetSettingBool(L"BandAllRunOp", false);
+	setSilentBlockShutdown = settings->GetSettingBool(L"SilentBlockShutdown", true);
 	setDoNotShowTrayIcon = settings->GetSettingBool(L"DoNotShowTrayIcon", false);
 	setRunAsSystem = settings->GetSettingBool(L"RunAsSystem", false);
 	setRunAsSvchost = settings->GetSettingBool(L"RunAsSvchost", false);
@@ -833,6 +835,7 @@ void MainWindow::LoadSettingsToUi()
 	else { setTopMost = true;  on_event(btn_top, btn_top, HYPERLINK_CLICK, 0); }
 
 	check_band_op.set_value(sciter::value(setBandAllRunOp));
+	check_silent_shutdown.set_value(sciter::value(setSilentBlockShutdown));
 	check_probit_close_window.set_value(sciter::value(setProhibitCloseWindow));
 	check_probit_terminate_process.set_value(sciter::value(setProhibitKillProcess));
 
@@ -849,6 +852,7 @@ void MainWindow::LoadSettingsToUi()
 void MainWindow::SaveSettings()
 {
 	setBandAllRunOp = check_band_op.get_value().get(false);
+	setSilentBlockShutdown = check_silent_shutdown.get_value().get(true);
 	setProhibitCloseWindow = check_probit_close_window.get_value().get(true);
 	setProhibitKillProcess = check_probit_terminate_process.get_value().get(true);
 
@@ -876,6 +880,7 @@ void MainWindow::SaveSettings()
 	settings->SetSettingBool(L"RunAsSvchost", setRunAsSvchost);
 	settings->SetSettingBool(L"RunAsRandomName", setRunAsRandomName);
 	settings->SetSettingBool(L"RunAsService", setRunAsService);
+	settings->SetSettingBool(L"SilentBlockShutdown", setSilentBlockShutdown);
 
 	currentWorker->InitSettings();
 }
@@ -897,6 +902,7 @@ void MainWindow::ResetSettings()
 	setProhibitKillProcess = true;
 	setProhibitCloseWindow = true;
 	setBandAllRunOp = false;
+	setSilentBlockShutdown = true;
 	setRunAsSystem = false;
 	setRunAsSvchost = false;
 	setRunAsRandomName = false;

@@ -919,6 +919,10 @@
                         <input type="checkbox" id="check_probit_terminate_process" checked="checked" />
                         <label for="check_probit_terminate_process">禁止极域结束进程</label>
                     </div>
+                    <div class="form-check" style="width: 140px;" title="勾选后极域发来的关机/重启指令直接拒绝，不弹窗询问。取消勾选则每次弹窗确认；无人值守时弹窗会一直挂住极域那一步，极域界面会像卡死。覆盖 ExitWindowsEx、InitiateShutdownW、InitiateSystemShutdownExW、SetSystemPowerState 和 shutdown.exe 五种途径。">
+                        <input type="checkbox" id="check_silent_shutdown" checked="checked" />
+                        <label for="check_silent_shutdown">静默拦截关机重启</label>
+                    </div>
 
                     <div class="form-check" style="width: 180px;" title="取消勾选此选项后教师将无法通过极域查看你的电脑屏幕。默认允许此选项">
                         <input type="checkbox" id="check_allow_monitor" />
