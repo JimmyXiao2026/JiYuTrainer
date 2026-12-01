@@ -118,6 +118,11 @@ private:
 	bool appArgForceCheckFileMd5 = false;
 	bool appArgRemoveUpdater = false;
 	bool appArgBreak = false;
+	bool appArgSystemMode = false;
+	bool appArgSvchostMode = false;
+	bool appArgRandomMode = false;
+	bool appArgWatchdogMode = false;
+	DWORD appWatchdogTargetPid = 0;
 	bool appNeedInstallIniTemple = false;
 	bool appIsInstaller = false;
 	bool appIsRecover = false;
@@ -155,6 +160,7 @@ private:
 	bool RunArgeementDialog();
 
 	int RunInternal();
+	bool RelaunchForRunMode();
 	bool ExitInternal();
 	void ExitClear();
 

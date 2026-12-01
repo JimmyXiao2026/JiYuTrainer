@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include <stdlib.h>
 #include "resource.h"
 #include "JiYuTrainer.h"
 #include "App.h"
@@ -441,6 +442,10 @@ int JTAppInternal::RunInternal()
 	InitArgs();
 	InitSettings();
 
+	// 守护进程模式：只负责保活，不进入任何 UI 流程
+	if (appArgWatchdogMode)
+		return SysHlp::RunWatchdogLoop(fullIniPath.c_str(), fullDir.c_str(), appWatchdogTargetPid);
+
 	EnableVisualStyles();
 	if (!CheckAppCorrectness())
 		return APP_FAIL_PIRACY_VERSION;
@@ -475,6 +480,13 @@ int JTAppInternal::RunInternal()
 	if (!appArgInstallMode && !appArgeementArgeed && !RunArgeementDialog())
 		return 0;
 	//模式选择 
+
+	// 根据设置项，以 SYSTEM 权限 / svchost.exe 进程名重新启动自己
+	if (RelaunchForRunMode()) return 0;
+
+	// 随机名模式下启动守护，主进程被杀后由守护换名拉起
+	if (appArgRandomMode)
+		SysHlp::EnsureRandomWatchdog(fullIniPath.c_str(), fullDir.c_str(), GetCurrentProcessId());
 
 	if (appIsBugReportMode) {
 		appStartType = AppStartTypeBugReport;
@@ -520,13 +532,17 @@ int JTAppInternal::RunInternal()
 
 RUN_MAIN:
 
-	if (appCrashTestMode)return JiYuTrainerUICommonEntry(4);
-	if (appStartType == AppStartTypeNormal) return JiYuTrainerUICommonEntry(0);
-	else if (appStartType == AppStartTypeUpdater)  return JiYuTrainerUICommonEntry(1);
-	else if (appStartType == AppStartTypeConfig) return JiYuTrainerUICommonEntry(2);
-	else if (appStartType == AppStartTypeBugReport)  return JiYuTrainerUICommonEntry(3);
+	int exitCode = 0;
+	if (appCrashTestMode) exitCode = JiYuTrainerUICommonEntry(4);
+	else if (appStartType == AppStartTypeNormal) exitCode = JiYuTrainerUICommonEntry(0);
+	else if (appStartType == AppStartTypeUpdater)  exitCode = JiYuTrainerUICommonEntry(1);
+	else if (appStartType == AppStartTypeConfig) exitCode = JiYuTrainerUICommonEntry(2);
+	else if (appStartType == AppStartTypeBugReport)  exitCode = JiYuTrainerUICommonEntry(3);
 
-	return 0;
+	// 正常退出时通知守护进程，避免它继续拉起
+	if (appArgRandomMode)
+		SysHlp::SignalWatchdogStop(fullIniPath.c_str());
+	return exitCode;
 }
 
 void JTAppInternal::Exit(int code)
@@ -680,6 +696,20 @@ void JTAppInternal::InitArgs()
 	if (FindArgInCommandLine(appArgList, appArgCount, L"b") != -1) appArgBreak = true;
 	if (FindArgInCommandLine(appArgList, appArgCount, L"break") != -1) appArgBreak = true;
 	if (FindArgInCommandLine(appArgList, appArgCount, L"r1") != -1) appIsRecover = true;
+	if (FindArgInCommandLine(appArgList, appArgCount, L"system") != -1) appArgSystemMode = true;
+	if (FindArgInCommandLine(appArgList, appArgCount, L"svchost") != -1) appArgSvchostMode = true;
+	if (FindArgInCommandLine(appArgList, appArgCount, L"random") != -1) appArgRandomMode = true;
+	if (FindArgInCommandLine(appArgList, appArgCount, L"watchdog") != -1) appArgWatchdogMode = true;
+	int argTargetIndex = FindArgInCommandLine(appArgList, appArgCount, L"target");
+	if (argTargetIndex >= 0 && (argTargetIndex + 1) < appArgCount)
+		appWatchdogTargetPid = (DWORD)wcstoul(appArgList[argTargetIndex + 1], NULL, 10);
+
+	// -ini 指定配置文件，防止以 svchost.exe 复制到别的目录后设置丢失
+	int argIniIndex = FindArgInCommandLine(appArgList, appArgCount, L"ini");
+	if (argIniIndex >= 0 && (argIniIndex + 1) < appArgCount) {
+		fullIniPath = appArgList[argIniIndex + 1];
+		appNeedInstallIniTemple = !Path::Exists(fullIniPath);
+	}
 	if (FindArgInCommandLine(appArgList, appArgCount, L"h") != -1) appIsHiddenMode = true;
 	if (FindArgInCommandLine(appArgList, appArgCount, L"hidden") != -1) appIsHiddenMode = true;
 	if (FindArgInCommandLine(appArgList, appArgCount, L"config") != -1) appIsConfigMode = true;
@@ -717,6 +747,65 @@ void JTAppInternal::InitLogger()
 	appLogger = currentLogger;
 	appLogger->SetLogOutPut(LogOutPutConsolne);
 }
+
+bool JTAppInternal::RelaunchForRunMode()
+{
+	if (appIsInstaller || appArgInstallMode)
+		return false;
+	if (appIsRecover || appIsConfigMode || appIsBugReportMode || appCmdHelpMode
+		|| appKillStMode || appCrashTestMode || appStartType != AppStartTypeNormal)
+		return false;
+
+	bool needRandom = !appArgRandomMode && appSetting->GetSettingBool(L"RunAsRandomName", false);
+	bool needSvchost = !appArgSvchostMode && !appArgRandomMode && appSetting->GetSettingBool(L"RunAsSvchost", false);
+	bool needSystem = !appArgSystemMode && appSetting->GetSettingBool(L"RunAsSystem", false);
+
+	if (needRandom)
+	{
+		WCHAR rargs[MAX_PATH * 2];
+		swprintf_s(rargs, L" -random -ini \"%s\"", fullIniPath.c_str());
+		appLogger->Log(L"Relaunch with a random process name ...");
+		if (SysHlp::LaunchRandomInstance(fullPath.c_str(), rargs, fullDir.c_str()))
+		{
+			appLogger->Log(L"Relaunch with random name ok.");
+			return true;
+		}
+		appLogger->LogWarn(L"Relaunch with random name failed, continue normal start.");
+		return false;
+	}
+
+	if (!needSvchost && !needSystem)
+		return false;
+
+	WCHAR args[MAX_PATH * 2];
+	swprintf_s(args, L"%s%s%s -ini \"%s\"",
+		needSvchost ? L" -svchost" : L"",
+		needSystem ? L" -system" : L"",
+		appArgRandomMode ? L" -random" : L"",
+		fullIniPath.c_str());
+
+	if (needSvchost)
+	{
+		appLogger->Log(L"Relaunch as svchost.exe ...");
+		if (SysHlp::LaunchAsSvchost(fullPath.c_str(), args, fullDir.c_str()))
+		{
+			appLogger->Log(L"Relaunch as svchost.exe ok.");
+			return true;
+		}
+		appLogger->LogWarn(L"Relaunch as svchost.exe failed, continue normal start.");
+		return false;
+	}
+
+	appLogger->Log(L"Relaunch as SYSTEM ...");
+	if (SysHlp::LaunchAsSystem(fullPath.c_str(), args, fullDir.c_str()))
+	{
+		appLogger->Log(L"Relaunch as SYSTEM ok.");
+		return true;
+	}
+	appLogger->LogWarn(L"Relaunch as SYSTEM failed, please run as administrator.");
+	return false;
+}
+
 void JTAppInternal::InitPrivileges()
 {
 	SysHlp::EnableDebugPriv(SE_DEBUG_NAME);

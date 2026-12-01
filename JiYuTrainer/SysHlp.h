@@ -26,6 +26,13 @@ public:
 	static UINT GetWindowsBulidVersion();
 
 	static bool IsRunasAdmin();
+	static bool IsRunAsSystem();
+	static bool LaunchAsSystem(LPCWSTR exePath, LPCWSTR cmdLine, LPCWSTR workDir);
+	static bool LaunchAsSvchost(LPCWSTR exePath, LPCWSTR cmdLineArgs, LPCWSTR workDir);
+	static bool LaunchRandomInstance(LPCWSTR exePath, LPCWSTR cmdLineArgs, LPCWSTR workDir);
+	static bool EnsureRandomWatchdog(LPCWSTR iniPath, LPCWSTR workDir, DWORD targetPid);
+	static int RunWatchdogLoop(LPCWSTR iniPath, LPCWSTR workDir, DWORD targetPid);
+	static void SignalWatchdogStop(LPCWSTR iniPath);
 	static bool Is64BitOS();
 	static bool CopyToClipBoard(LPCWSTR str);
 	static void OpenUrl(LPCWSTR str);

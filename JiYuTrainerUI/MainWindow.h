@@ -88,6 +88,9 @@ private:
 	bool setBandAllRunOp = false;
 	bool setDoNotShowTrayIcon = false;
 	bool setAutoUpdate = true;
+	bool setRunAsSystem = false;
+	bool setRunAsSvchost = false;
+	bool setRunAsRandomName = false;
 
 	int setCkInterval = 3100;
 
@@ -133,6 +136,9 @@ private:
 	sciter::dom::element check_allow_monitor;
 	sciter::dom::element check_auto_update;
 	sciter::dom::element check_allow_top;
+	sciter::dom::element check_run_as_system;
+	sciter::dom::element check_run_as_svchost;
+	sciter::dom::element check_run_as_random;
 
 	sciter::dom::element cmds_message;
 	sciter::dom::element common_message;

@@ -937,10 +937,26 @@
                         <input type="checkbox" id="check_auto_update">
                         <label for="check_auto_update">自动更新软件</label>
                     </div>
+                    <div class="form-check" style="width: 180px;" title="勾选后程序会尝试以 SYSTEM 权限重新启动，极域教师端即使以管理员身份也结束不掉本进程。需要以管理员身份运行本程序；重启后生效。">
+                        <input type="checkbox" id="check_run_as_system">
+                        <label for="check_run_as_system">以SYSTEM权限运行</label>
+                    </div>
+                    <div class="form-check" style="width: 180px;" title="勾选后程序会把自身复制一份命名为 svchost.exe 再运行，任务管理器里显示为 svchost.exe。重启后生效。">
+                        <input type="checkbox" id="check_run_as_svchost">
+                        <label for="check_run_as_svchost">以svchost.exe进程名运行</label>
+                    </div>
+                    <div class="form-check" style="width: 180px;" title="勾选后主程序会以一个随机名字的副本运行在 %TEMP%\JiYuTrainer 下，另有一个 svchost.exe 守护进程盯着；主进程被杀后守护会换一个新随机名字重新拉起。正常退出不会重启。重启后生效。">
+                        <input type="checkbox" id="check_run_as_random">
+                        <label for="check_run_as_random">随机进程名运行(被杀后换名重启)</label>
+                    </div>
 
-                    <div class="form-item" style="margin-top: 16px; ">
+                    <div class="form-item" style="margin-top: 6px; ">
                         <a href="#" id="link_unload_netfilter" class="cfg-link cfg-link-left text-info" style="margin-left: 30px" title="本功能可以卸载极域的网络过滤驱动，来防止教师通过极域限制您电脑的上网。本功能开机后卸载一次即可。">解除网络控制</a>
                         <a href="#" id="link_read_jiyu_password2" class="cfg-link cfg-link-right text-info" title="本软件可尝试破解极域电子教室的卸载和解锁密码">破解极域的密码</a>
+                    </div>
+                    <div class="form-item">
+                        <a href="#" id="link_attact" class="cfg-link cfg-link-left text-info" style="margin-left: 30px;width:150px" title="数据包(udp)重放攻击功能，该功能原理由ht0Ruial提供">重放攻击(by ht0Ruial)</a>
+
                     </div>
                     <div class="form-item">
                         <a href="#" id="link_more_settings" class="cfg-link cfg-link-left text-info" style="margin-left: 30px">软件高级配置</a>
@@ -1012,17 +1028,15 @@
                 <span>ckend 分离本程序与极域</span><br />
                 <span>whereisi 显示当前程序目录</span><br />
                 <span>version 显示当前程序版本</span><br />
+                <span>testupdate 测试升级模块</span><br />
+                <span>crash 测试崩溃</span><br />
+                <span>exit 强制退出程序</span><br />
                 <a href="#" id="link_hide">hide 隐藏主界面</a><br />
                 <a href="#" id="link_read_jiyu_password" class="text-info">jypasswd 破解极域密码</a><br />
-                <span>exit 强制退出程序</span><br />
-                <span>testupdate</span><br />
-                <span>crash</span><br />
-                <span>attack</span><br />
-                <span>config</span><br />
-                <span>uj</span><br />
-                <span>inspector</span><br />
-                <span>unloaddrv</span><br />
+                <span>uj 强制从极域卸载已注入的病毒</span><br />
+                <span>inspector 启动 UI 调试器</span><br />
                 <span>fuljydrv 强制卸载极域的保护驱动 <span class="text-danger">(有蓝屏风险 慎用)</span></span><br />
+                <span>unloaddrv 卸载本软件的驱动</span><br />
             </div>
 
         </div>
@@ -1030,6 +1044,7 @@
         <!--初次提示框-->
         <div class="window-extend-area with-mask upper" id="hello_message">
             <a href="#" id="link_close_hello_message" class="btn-close-extend-area"><i>&nbsp;</i></a>
+
         </div>
         <div class="window-extend-area-mask upper"></div>
         <!--电源提示框-->

@@ -156,6 +156,9 @@ sciter::value MainWindow::docunmentComplete()
 	check_auto_update = root.get_element_by_id(L"check_auto_update");
 	check_allow_control = root.get_element_by_id(L"check_allow_control");
 	check_allow_monitor = root.get_element_by_id(L"check_allow_monitor");
+	check_run_as_system = root.get_element_by_id(L"check_run_as_system");
+	check_run_as_svchost = root.get_element_by_id(L"check_run_as_svchost");
+	check_run_as_random = root.get_element_by_id(L"check_run_as_random");
 	link_read_jiyu_password2 = root.get_element_by_id(L"link_read_jiyu_password2");
 	link_unload_netfilter = root.get_element_by_id(L"link_unload_netfilter");
 
@@ -600,6 +603,12 @@ bool MainWindow::on_event(HELEMENT he, HELEMENT target, BEHAVIOR_EVENTS type, UI
 		}
 		else if (ele.get_attribute("id") == L"link_read_jiyu_password" || ele.get_attribute("id") == L"link_read_jiyu_password2") { OnRunCmd(L"jypasswd"); CloseCmdsTip(); }
 		else if (ele.get_attribute("id") == L"link_unload_netfilter") { OnRunCmd(L"unload_netfilter"); CloseCmdsTip(); }
+		else if (ele.get_attribute("id") == L"link_attact") {
+			if (currentAttackWindow == nullptr)
+				currentAttackWindow = new AttackWindow(_hWnd);
+			else
+				currentAttackWindow->Show();
+		}
 		else if (ele.get_attribute("id") == L"link_hide") { OnRunCmd(L"hide"); }
 		else if (ele.get_attribute("id") == L"link_shutdown") {
 			if (MessageBox(_hWnd, L"你是否真的要关闭电脑？", L"JiYuTrainer - 警告", MB_YESNO | MB_ICONEXCLAMATION) == IDYES) 
@@ -799,6 +808,9 @@ void MainWindow::LoadSettings()
 	setProhibitCloseWindow = settings->GetSettingBool(L"ProhibitCloseWindow", true);
 	setBandAllRunOp = settings->GetSettingBool(L"BandAllRunOp", false);
 	setDoNotShowTrayIcon = settings->GetSettingBool(L"DoNotShowTrayIcon", false);
+	setRunAsSystem = settings->GetSettingBool(L"RunAsSystem", false);
+	setRunAsSvchost = settings->GetSettingBool(L"RunAsSvchost", false);
+	setRunAsRandomName = settings->GetSettingBool(L"RunAsRandomName", false);
 	
 	setCkInterval = settings->GetSettingInt(L"CKInterval", 3100);
 	if (setCkInterval < 1000 || setCkInterval > 10000) setCkInterval = 3000;
@@ -817,6 +829,9 @@ void MainWindow::LoadSettingsToUi()
 	check_allow_control.set_value(sciter::value(setAllowControl));
 	check_allow_monitor.set_value(sciter::value(setAllowMonitor));
 	check_allow_top.set_value(sciter::value(setAllowGbTop));
+	check_run_as_system.set_value(sciter::value(setRunAsSystem));
+	check_run_as_svchost.set_value(sciter::value(setRunAsSvchost));
+	check_run_as_random.set_value(sciter::value(setRunAsRandomName));
 }
 void MainWindow::SaveSettings()
 {
@@ -830,6 +845,9 @@ void MainWindow::SaveSettings()
 	setAllowControl = check_allow_control.get_value().get(false);
 	setAllowMonitor = check_allow_monitor.get_value().get(false);
 	setAllowGbTop = check_allow_top.get_value().get(false);
+	setRunAsSystem = check_run_as_system.get_value().get(false);
+	setRunAsSvchost = check_run_as_svchost.get_value().get(false);
+	setRunAsRandomName = check_run_as_random.get_value().get(false);
 
 	SettingHlp *settings = currentApp->GetSettings();
 	settings->SetSettingBool(L"TopMost", setTopMost);
@@ -840,6 +858,9 @@ void MainWindow::SaveSettings()
 	settings->SetSettingBool(L"AllowControl", setAllowControl);
 	settings->SetSettingBool(L"AllowMonitor", setAllowMonitor);
 	settings->SetSettingBool(L"AllowGbTop", setAllowGbTop);
+	settings->SetSettingBool(L"RunAsSystem", setRunAsSystem);
+	settings->SetSettingBool(L"RunAsSvchost", setRunAsSvchost);
+	settings->SetSettingBool(L"RunAsRandomName", setRunAsRandomName);
 
 	currentWorker->InitSettings();
 }
@@ -861,6 +882,9 @@ void MainWindow::ResetSettings()
 	setProhibitKillProcess = true;
 	setProhibitCloseWindow = true;
 	setBandAllRunOp = false;
+	setRunAsSystem = false;
+	setRunAsSvchost = false;
+	setRunAsRandomName = false;
 
 	LoadSettingsToUi();
 	SaveSettings();
